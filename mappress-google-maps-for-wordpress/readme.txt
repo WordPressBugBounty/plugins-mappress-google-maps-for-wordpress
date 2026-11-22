@@ -1,11 +1,11 @@
-=== MapPress – Free Map Plugin for Google Maps & OpenStreetMap ===
+=== MapPress – Free Map Plugin for Google Maps, or OpenStreetMap With No API Key ===
 Contributors: chrisvrichardson
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=4339298
 Tags: map, maps, google maps, openstreetmap, leaflet
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.0
-Stable tag: 2.97.17
+Stable tag: 2.98
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,6 @@ Add one location or hundreds: there is no limit on markers per map. Perfect for 
 Upgrade to [MapPress Pro](https://mappresspro.com/mappress) to build a store locator, show your posts on a map, let visitors search and filter locations by category, and use custom marker icons (with a built-in icon editor!).  See it in action on the [MapPress Home Page](https://mappresspro.com/mappress) or test it yourself with a [Free Demo Site](https://mappresspro.com/demo)!
 
 [Home Page](https://mappresspro.com/mappress)
-[What's New](https://mappresspro.com/whats-new)
 [Documentation](https://mappresspro.com/mappress-documentation)
 [FAQ](https://mappresspro.com/mappress-faq)
 [Support](https://mappresspro.com/forums)
@@ -133,6 +132,25 @@ Please [contact us](https://mappresspro.com/contact).  Thanks to the security re
 9. Pro: filters for mashups and maps, by post type, category, tag or custom field
 
 == Changelog ==
+
+= 2.98 = 
+* Added: new marker clusterer for both Google and Leaflet
+* Added: new spiderfier for both Google and Leaflet
+* Added: new KML/GPX parser for Google and Leaflet (Google is dropping support for KML files in May, 2027, see the MapPress FAQ for details)
+* Added: new drawing tools replacement for the now-deprecated Google drawing tools
+* Added: Leaflet can now display shapes drawn and saved with Google
+* Changed: better reporting of conflicts from compliance plugins
+* Changed: MapPress now renders local KML and GPX files itself instead of using Google's deprecated KML layer
+* Changed: administrators are now alerted if the site is still using Google's legacy Places API, with a direct link to enable the new one
+* Changed: the check for "Places API (New)" no longer consumes the site's autocomplete quota
+* Changed: the mappress_filter_{key} filter now passes the filter values as the first argument and the query as the second
+* Fixed: KML styles were only partly applied 
+* Fixed: KML files that specify no outline or no fill were drawn with one anyway
+* Fixed: on Google maps, KML and GPX files ignored their styling entirely and drew with default colors
+* Fixed: sort by distance showed miles but labelled them km on sites using metric units
+* Fixed: Complianz and AMP were not detected when network-activated on multisite
+* Fixed: with WPML, translated posts showed the original map instead of their own copy. Marker text for a newly translated post is now translated in the copy's strings in String Translation
+* Fixed: with WPML, maps inside group, column or other container blocks were not copied to the translation
 
 = 2.97.17 =
 * Added: map and mashup shortcodes accept 'units' (metric or imperial) and 'radius' (search radius, in those units), e.g. [mashup search="true" units="imperial" radius="25"]

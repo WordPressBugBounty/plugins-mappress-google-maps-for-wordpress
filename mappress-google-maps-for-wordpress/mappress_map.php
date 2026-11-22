@@ -58,7 +58,10 @@ class Mappress_Map extends Mappress_Obj {
 		$name = (isset($vars['name']) ? $vars['name'] : 'noname');
 		
 		// Extra div forces web component out of phrasing elements like <p>
-		return "<div></div>\r\n<mappress-map id=\"" . esc_attr($name) . "\" {$atts}>\r\n$pois\r\n</mappress-map>\r\n";        
+		// Empty element for a consent plugin's placeholder (see Mappress_Compliance::placeholder())
+		$consent = (Mappress_Compliance::placeholder()) ? "<div class='mapp-consent' style='width: 100%; height: 100%;'></div>" : '';
+
+		return "<div></div>\r\n<mappress-map id=\"" . esc_attr($name) . "\" {$atts}>\r\n$consent$pois\r\n</mappress-map>\r\n";        
 	}
 
 	function to_json() {
@@ -305,7 +308,9 @@ class Mappress_Map extends Mappress_Obj {
 
 		$dims = $this->get_dims();
 		$style = sprintf("width: %s;", ($this->alignment == 'full') ? "auto" : $dims->width);
-		$style .= (stristr($dims->height, '%')) ? sprintf("height: auto; aspect-ratio: 100/%d;", (int) $dims->height)  : "height: {$dims->height};";
+		// Percentage height = a ratio of the width, for the whole box including the search/filter header.  On a phone
+		// that left a mashup a 68px map under its 50px header, so percentage heights get a floor.  Pixel heights are exact.
+		$style .= (stristr($dims->height, '%')) ? sprintf("height: auto; aspect-ratio: 100/%d; min-height: 250px;", (int) $dims->height)  : "height: {$dims->height};";
 		
 		// iframe container
 		if (Mappress::$options->iframes && !$in_iframe) {

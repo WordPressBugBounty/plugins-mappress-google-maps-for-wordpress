@@ -8,7 +8,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "POT-Creation-Date: 2026-11-05T02:59:52+00:00\n"
-"PO-Revision-Date: 2026-11-07 18:52+0000\n"
+"PO-Revision-Date: 2026-11-07 20:48+0000\n"
 "Language: nl_NL\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: mappress-google-maps-for-wordpress\n"
@@ -313,7 +313,7 @@ msgstr "Tekst"
 #: build/index_mappress.js
 #: build/index_mappress_admin.js
 msgid "Icon"
-msgstr "Pictogram"
+msgstr "Icoon"
 
 #: mappress_settings.php:503
 msgid "Zoom"
@@ -518,7 +518,7 @@ msgstr "Fout bij het controleren van de licentie"
 
 #: pro/mappress_updater.php:237
 msgid "This is the free version of MapPress and would overwrite MapPress Pro, disabling mashups, filters, icons and other Pro features. Install MapPress Pro from mappresspro.com instead. To install the free version deliberately, delete MapPress Pro first."
-msgstr "Dit is de gratis versie van MapPress. Deze zou MapPress Pro overschrijven, waardoor mashups, filters, pictogrammen en andere Pro-functies worden uitgeschakeld. Installeer in plaats daarvan MapPress Pro via mappresspro.com. Wil je bewust de gratis versie installeren, verwijder dan eerst MapPress Pro."
+msgstr "Dit is de gratis versie van MapPress. Deze zou MapPress Pro overschrijven, waardoor mashups, filters, iconen en andere Pro-functies worden uitgeschakeld. Installeer in plaats daarvan MapPress Pro via mappresspro.com. Wil je bewust de gratis versie installeren, verwijder dan eerst MapPress Pro."
 
 #: pro/mappress_widget.php:71
 #: pro/mappress_widget_map.php:59

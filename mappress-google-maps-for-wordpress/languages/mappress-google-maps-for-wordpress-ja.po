@@ -8,7 +8,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "POT-Creation-Date: 2026-11-05T02:59:52+00:00\n"
-"PO-Revision-Date: 2026-11-07 18:52+0000\n"
+"PO-Revision-Date: 2026-11-07 20:48+0000\n"
 "Language: ja\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 "X-Domain: mappress-google-maps-for-wordpress\n"
@@ -548,11 +548,11 @@ msgstr "すべての投稿"
 
 #: pro/mappress_widget.php:87
 msgid "Custom query"
-msgstr "カスタムクエリ"
+msgstr "カスタムクエリー"
 
 #: pro/mappress_widget.php:90
 msgid "Learn about queries"
-msgstr "クエリについて"
+msgstr "クエリーについて"
 
 #: pro/mappress_widget.php:96
 #: pro/mappress_widget_map.php:77

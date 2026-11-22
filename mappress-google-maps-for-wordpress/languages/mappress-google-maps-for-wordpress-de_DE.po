@@ -8,7 +8,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "POT-Creation-Date: 2026-11-05T02:59:52+00:00\n"
-"PO-Revision-Date: 2026-11-07 18:52+0000\n"
+"PO-Revision-Date: 2026-11-07 20:48+0000\n"
 "Language: de_DE\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: mappress-google-maps-for-wordpress\n"
@@ -321,7 +321,7 @@ msgstr "Zoom"
 
 #: mappress_settings.php:622
 msgid "Sure, I'll leave a review"
-msgstr "Klar, ich schreibe eine Bewertung"
+msgstr "Klar, ich schreibe eine Rezension"
 
 #: mappress_settings.php:623
 msgid "Nope, maybe later"
@@ -337,7 +337,7 @@ msgstr "Ein kleiner Gefallen?"
 
 #: mappress_settings.php:627
 msgid "Hi, I hope you're enjoying MapPress.  Would you mind taking a moment to write a brief review?  It would mean a lot to me!"
-msgstr "Hallo, ich hoffe, dir gefällt MapPress.  Hättest du einen Moment Zeit, um eine kurze Bewertung zu schreiben?  Das würde mir sehr viel bedeuten!"
+msgstr "Hallo, ich hoffe, dir gefällt MapPress.  Hättest du einen Moment Zeit, um eine kurze Rezension zu schreiben?  Das würde mir sehr viel bedeuten!"
 
 #: mappress_template.php:37
 #: mappress_template.php:48
@@ -356,7 +356,7 @@ msgstr "URL"
 
 #: mappress_template.php:43
 msgid "Custom field"
-msgstr "Benutzerdefiniertes Feld"
+msgstr "Individuelles Feld"
 
 #: mappress_template.php:44
 msgid "POI data field"
@@ -368,7 +368,7 @@ msgstr "Anzeigename"
 
 #: mappress_template.php:51
 msgid "Custom Field"
-msgstr "Benutzerdefiniertes Feld"
+msgstr "Individuelles Feld"
 
 #: pro/mappress_acf.php:26
 msgid "Address or lat/lng was missing in ACF field"
@@ -398,7 +398,7 @@ msgstr "Ungültiger Geocoder: %s"
 
 #: pro/mappress_geocoder.php:47
 msgid "API Key is missing - see MapPress Settings"
-msgstr "API-Schlüssel fehlt – siehe MapPress-Einstellungen"
+msgstr "API-Schlüssel fehlt – siehe MapPress-Einstellungen"
 
 #: pro/mappress_geocoder.php:65
 msgid "Invalid status: %s, %s"

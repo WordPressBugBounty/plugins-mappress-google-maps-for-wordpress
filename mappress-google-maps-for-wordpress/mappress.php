@@ -5,7 +5,7 @@ Plugin URI: https://www.mappresspro.com
 Author URI: https://www.mappresspro.com
 Pro Update URI: https://www.mappresspro.com
 Description: MapPress makes it easy to add Google Maps and Leaflet Maps to WordPress
-Version: 2.97.17
+Version: 2.98
 Author: Chris Richardson
 Text Domain: mappress-google-maps-for-wordpress
 Thanks to all the translators and to Scott DeJonge for his wonderful icons
@@ -42,7 +42,7 @@ if (is_dir(dirname( __FILE__ ) . '/pro') && !(defined('MAPPRESS_FREE') && MAPPRE
 }
 
 class Mappress {
-	const VERSION = '2.97.17';
+	const VERSION = '2.98';
 
 	static
 		$api,
@@ -128,6 +128,7 @@ class Mappress {
 		add_action('activate_' . self::$basename, array(__CLASS__, 'activate'), 10, 2);
 		add_action('admin_init', array(__CLASS__, 'admin_init'), 10, 2);
 		add_action('current_screen', array('Mappress_Settings', 'review_admin_notice'));
+		add_action('current_screen', array('Mappress_Settings', 'translate_admin_notice'));
 
 		// Iframes
 		if (isset($_GET['mappress']))
@@ -255,7 +256,7 @@ class Mappress {
 			return;
 		}
 
-		if (self::$options->engine != 'leaflet' && !self::get_api_keys()->browser)
+		if (self::$options->engine == 'google' && !self::get_api_keys()->browser)
 			printf($error, sprintf("%s. %s <a href='%s'>%s</a>.", __("A Google Maps API key is required", 'mappress-google-maps-for-wordpress'), __("Please update your", 'mappress-google-maps-for-wordpress'), admin_url('admin.php?page=mappress'), __('MapPress Settings', 'mappress-google-maps-for-wordpress')));
 
 		// Notice to upgrade DB
@@ -285,7 +286,7 @@ class Mappress {
 		$nonce = wp_create_nonce('mappress');
 
 		// Delegated from document so the handlers survive a notice being relocated in the DOM
-				echo Mappress::script("
+		echo Mappress::script("
 			document.addEventListener('click', function(e) {
 				if (!e.target || !e.target.closest)
 					return;
@@ -298,7 +299,7 @@ class Mappress {
 					snooze = el.classList.contains('mapp-snooze');
 
 				if (snooze)
-						e.preventDefault();
+					e.preventDefault();
 
 				fetch(ajaxurl, {
 					method : 'POST',
@@ -312,9 +313,9 @@ class Mappress {
 				});
 
 				notice.remove();
-					});
-				");
-			}
+			});
+		");
+	}
 
 	/**
 	* Dismiss/undismiss admin notices
@@ -327,11 +328,12 @@ class Mappress {
 		if (!$key)
 			return;
 
-		// Note: $dismissed is a list of notice names, so removal is by value, not by key
-		$dismissed = array_filter( explode( ',', (string) get_user_meta( get_current_user_id(), 'mappress_dismissed', true ) ) );
+		// Note: $dismissed is a list of notice names, so removal is by value, not by key.  array_unique() cleans
+		// lists written by 2.97.10 and earlier, which appended the key again on every dismiss.
+		$dismissed = array_unique( array_filter( explode( ',', (string) get_user_meta( get_current_user_id(), 'mappress_dismissed', true ) ) ) );
 		if ($dismiss) {
 			if (!in_array($key, $dismissed, true))
-			$dismissed[] = $key;
+				$dismissed[] = $key;
 		} else {
 			$dismissed = array_diff($dismissed, array($key));
 		}
@@ -546,9 +548,22 @@ class Mappress {
 		return $oids;
 	}    
 
+	// Custom styles for the current engine.  With MAPP_STYLER defined (test-only), the engine-neutral
+	// styler styles are added wherever the engine can draw them -- Mapbox GL so far.  Without it they are
+	// never sent, so nothing about them reaches the page.
+	static function get_user_styles() {
+		$styles = (self::$options->engine == 'google') ? self::$options->stylesGoogle : self::$options->stylesMapbox;
+		if (defined('MAPP_STYLER') && self::$options->engine == 'mapboxgl')
+			$styles = array_merge((array) $styles, (array) self::$options->stylesNeutral);
+		return $styles;
+	}
+
 	static function get_tile_service() {
-		if (self::$options->engine != 'leaflet')
+		// Google and Mapbox GL each draw only their own tiles.  Leaflet and MapLibre share the choice below.
+		if (self::$options->engine == 'google')
 			return 'google';
+		if (self::$options->engine == 'mapboxgl')
+			return 'mapbox';
 
 		$service = self::$options->tileService;
 
@@ -639,7 +654,7 @@ class Mappress {
 
 		// Default geocoder if it's missing or using discontinued Algolia geocoder 
 		if (empty(self::$options->geocoder) || self::$options->geocoder == 'algolia') {
-			self::$options->geocoder = (self::$options->engine == 'leaflet') ? 'nominatim' : 'google';
+			self::$options->geocoder = (self::$options->engine == 'google') ? 'google' : 'nominatim';
 			self::$options->save();
 		}
 		
@@ -765,6 +780,9 @@ class Mappress {
 		return (is_admin() && !$ajax) || $rest;
 	}
 
+	// Mapbox GL JS is proprietary and large, so it loads from Mapbox's CDN like the Google API does
+	const MAPBOXGL_VERSION = '3.32.0';
+
 	static function is_dev() {
 		if (isset($_REQUEST['mp_dev']) && current_user_can('manage_options')) {
 			$val = $_REQUEST['mp_dev'];
@@ -792,7 +810,8 @@ class Mappress {
 		// Can't use WP's is_plugin_active on frontend w/o including WP files
 		if (in_array($plugin, (array) get_option('active_plugins', array()), true))
 			return true;
-		if (is_multisite() && in_array($plugin, (array) get_option('active_sitewide_plugins', array()), true))
+		// Network-activated plugins are stored as keys (basename => activation time), not values
+		if (is_multisite() && array_key_exists($plugin, (array) get_site_option('active_sitewide_plugins', array())))
 			return true;
 		return false;
 	}
@@ -826,7 +845,10 @@ class Mappress {
 			),
 			'isIE' => $is_IE,
 			'language' => self::get_language(),
-			'liq' => self::get_api_keys()->liq,                      
+			'liq' => self::get_api_keys()->liq,
+			// Test-only: the MapLibre and Mapbox GL engine choices are offered in settings only when
+			// MAPP_VECTOR_ENGINES is defined in wp-config.php.  A saved GL engine works regardless.
+			'vectorEngines' => defined('MAPP_VECTOR_ENGINES'),                      
 			'mapbox' => self::get_api_keys()->mapbox,
 			'nonce' => wp_create_nonce('mappress'),
 			'oid' => ($post) ? $post->ID : null,	// Note: GT => numeric, classic => string
@@ -836,7 +858,8 @@ class Mappress {
 			'standardIcons' => (self::$pro) ? Mappress_Icons::$standard_icons : null,
 			'standardIconsUrl' => (self::$pro) ? Mappress_Icons::$standard_icons_url : null,
 			'tileService' => self::get_tile_service(),
-			'userStyles' => (self::$options->engine == 'leaflet') ? self::$options->stylesMapbox : self::$options->stylesGoogle,
+			'userStyles' => self::get_user_styles(),
+			'styler' => defined('MAPP_STYLER'),
 			'userIcons' => (self::$pro) ? Mappress_Icons::get_user_icons() : null,
 			'version' => self::$version
 		);
@@ -852,7 +875,23 @@ class Mappress {
 		);
 		
 		// Default styles
-		if (Mappress::$options->engine == 'leaflet') {
+		if (Mappress::$options->engine == 'mapboxgl') {
+			// Shipped thumbnails: the Static Images API cannot render Standard ("Unsupported rasterarray
+			// tileset format: mapbox.mapbox-landmark-icons-v1"), and could not show theme / lightPreset anyway.
+			$images = Mappress::$baseurl . '/images/';
+
+			// Mapbox GL's own: all but Satellite are Mapbox Standard with a runtime 'config' (theme /
+			// lightPreset), applied by mapp-maplibre.js after the style loads.  The ids light / dark /
+			// satellite match the Leaflet / MapLibre lists, so a saved map style carries over when the
+			// engine changes; any other id falls back to the default style (mappLib.getStyle).
+			$styles = array(
+				array('id' => 'standard', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Standard', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-standard.png'),
+				array('id' => 'muted', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Muted', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-muted.png', 'config' => array('theme' => 'faded')),
+				array('id' => 'light', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Light', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-light.png', 'config' => array('theme' => 'monochrome')),
+				array('id' => 'dark', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Dark', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-dark.png', 'config' => array('theme' => 'monochrome', 'lightPreset' => 'night')),
+				array('id' => 'satellite', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Satellite', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard-satellite', 'imageUrl' => $images . 'mapboxgl-satellite.png'),
+			);
+		} else if (Mappress::$options->engine != 'google') {
 			$tile_service = self::get_tile_service();
 			switch ($tile_service) { 
 				case 'mapbox' :
@@ -905,7 +944,7 @@ class Mappress {
 		'directionsPopup', 'directionsServer', 'directionsText', 'engine', 'filter', 'filterMaps', 'filtersOpen', 'filtersPos', 'geocoder', 'geolocate',
 		'highlight', 'highlightIcon', 'iconScale', 'initialOpenInfo', 'layout', 'lines', 'lineOpts',
 		'mashupClick', 'menuControl', 'mini', 'poiList', 'poiListKml', 'poiListOpen', 'poiListPageSize', 'poiListViewport', 'poiZoom', 'radius', 'scrollWheel', 'search', 'searchMaps',
-		'searchBox', 'searchParam', 'searchPlaceholder', 'size', 'sizes', 'sort', 'streetViewControl', 'style', 'thumbHeight', 'thumbWidth', 'thumbs', 'thumbsList', 'thumbsPopup', 
+		'searchBox', 'searchParam', 'searchPlaceholder', 'size', 'sizes', 'sort', 'spiderfy', 'spiderfyColor', 'streetViewControl', 'style', 'thumbHeight', 'thumbWidth', 'thumbs', 'thumbsList', 'thumbsPopup', 
 		'tooltips', 'units', 'userLocation');
 
 		foreach($options as $option) {
@@ -932,13 +971,12 @@ class Mappress {
 		// Additional entries must match WP, which use finfo_file(), e.g. KML => text/xml
 		$mimes['kml'] = 'text/xml';			// Real type: 'application/vnd.google-earth.kml+xml';
 		$mimes['kmz'] = 'application/zip';	// Real type: 'application/vnd.google-earth.kmz';
+		$mimes['gpx'] = 'text/xml';			// Real type: 'application/gpx+xml';
 		return $mimes;
 	}
 
 	static function plugin_action_links($links, $file) {
 		$settings_link = "<a href='" . admin_url("admin.php?page=mappress") . "'>" . __('Settings', 'mappress-google-maps-for-wordpress') . "</a>";
-		$whatsnew_link = "<a href='https://mappresspro.com/whats-new/' target='_blank'>" . __("What's new", 'mappress-google-maps-for-wordpress') . "</a>";
-		array_unshift( $links, $whatsnew_link );
 		array_unshift( $links, $settings_link);
 		return $links;
 	}
@@ -1013,9 +1051,13 @@ class Mappress {
 
 		// Dependencies
 		$deps = array('react', 'react-dom', 'wp-i18n');
-		if (self::$options->engine == 'leaflet') {
+		$engine = self::$options->engine;
+		if ($engine == 'maplibre') {
+			$deps[] = 'mappress-maplibre';
+		} else if ($engine == 'mapboxgl') {
+			$deps[] = 'mappress-mapboxgl';
+		} else if ($engine == 'leaflet') {
 			$deps[] = 'mappress-leaflet';
-			$deps[] = 'mappress-leaflet-togeojson';
 
 			// Maplibre dependencies for ofm (on top of leaflet)
 			$tile_service = self::get_tile_service();            
@@ -1024,22 +1066,14 @@ class Mappress {
 				$deps[] = 'mappress-leaflet-maplibre';
 			}                 
 		}
-
-		// Clustering ( https://github.com/googlemaps/js-markerclusterer | https://github.com/Leaflet/Leaflet.markercluster )
-		if (self::$options->clustering)
-			$deps[] = (self::$options->engine == 'leaflet') ? 'mappress-leaflet-markercluster' : 'mappress-markerclusterer';
 						
 		$admin_deps = array('mappress', 'wp-blocks', 'wp-components', 'wp-compose', 'wp-core-data', 'wp-element', 'wp-media-utils', 'wp-i18n', 'wp-notices', 'wp-url');
 
 		$register = array(
 			array("mappress-leaflet", $lib . '/leaflet/leaflet.js', null, null, $footer),
-			array("mappress-leaflet-togeojson", $lib . '/leaflet/togeojson.min.js', null, null, $footer),
-
-			array('mappress-markerclusterer', $lib . '/markerclusterer/index.min.js', null, '2.6.2', $footer),
-			array('mappress-leaflet-markercluster', $lib . '/leaflet/leaflet.markercluster.js', null, null, $footer),
 			array("mappress-maplibre", $lib . '/maplibre/maplibre-gl.js', null, '5.18.0', $footer),
-			array("mappress-leaflet-maplibre", $lib . '/maplibre/leaflet-maplibre-gl.js', null, '0.0.22', $footer),       
-				 
+			array("mappress-leaflet-maplibre", $lib . '/maplibre/leaflet-maplibre-gl.js', null, '0.0.22', $footer),
+			array("mappress-mapboxgl", 'https://api.mapbox.com/mapbox-gl-js/v' . self::MAPBOXGL_VERSION . '/mapbox-gl.js', null, null, $footer),       				 
 			array('mappress', $js . "/index_mappress.js", $deps, self::$version, $footer),
 			array('mappress_admin', $js . "/index_mappress_admin.js", $admin_deps, self::$version, $footer)
 		);
@@ -1126,10 +1160,8 @@ class Mappress {
 	// Prevent SGO optimizer minification
 	static function sgo_exclude($exclude_list) {
 		return array_merge((array) $exclude_list, array(
-			'mappress-leaflet', 'mappress-leaflet-togeojson', 'mappress-markerclusterer',
-			'mappress-leaflet-markercluster', 'mappress-maplibre', 'mappress-leaflet-maplibre',
-			'mappress', 'mappress_admin'
-		));
+			'mappress-leaflet', 'mappress-maplibre', 'mappress-leaflet-maplibre', 'mappress-mapboxgl', 'mappress', 'mappress_admin'
+		));        
 	}    
 	
 	/**
@@ -1197,8 +1229,6 @@ class Mappress {
 		$styles = ($styles) ? $styles : $wp_styles;
 
 		$styles->enqueue('mappress-leaflet');
-		$styles->enqueue('mappress-leaflet-markercluster-default');
-		$styles->enqueue('mappress-leaflet-markercluster');
 		$styles->enqueue('mappress');
 
 		if ($type == 'frontend')
@@ -1212,8 +1242,15 @@ class Mappress {
 
 		$deps = array();
 
+		// MapLibre CSS.  Mapbox GL's stylesheet comes from Mapbox's CDN, so it isn't enqueued here: a <link> in the head
+		// would reach Mapbox before consent.  The engine loads it instead (mappMapboxgl.load in mapp-maplibre.js).
+		if (self::$options->engine == 'maplibre') {
+			$styles->add('mappress-maplibre', self::$baseurl . '/lib/maplibre/maplibre-gl.css', null, '5.18.0');
+			$deps[] = 'mappress-maplibre';
+		}
+
 		// Leaflet CSS
-		if (self::$options->engine == 'leaflet') {
+		else if (self::$options->engine == 'leaflet') {
 			$styles->add('mappress-leaflet', self::$baseurl . '/lib/leaflet/leaflet.css', null, '1.9.4');
 			$deps[] = 'mappress-leaflet';
 			
@@ -1222,13 +1259,6 @@ class Mappress {
 			if ($tile_service == 'ofm') {
 				$styles->add('mappress-maplibre', self::$baseurl . '/lib/maplibre/maplibre-gl.css', null, '5.18.0');
 				$deps[] = 'mappress-maplibre';
-			}
-			
-			if (self::$options->clustering) {
-				$styles->add('mappress-leaflet-markercluster-default', self::$baseurl . "/lib/leaflet/MarkerCluster.Default.css", null, '1.4.1');
-				$deps[] = 'mappress-leaflet-markercluster-default';
-				$styles->add('mappress-leaflet-markercluster', self::$baseurl . "/lib/leaflet/MarkerCluster.css", null, '1.4.1');
-				$deps[] = 'mappress-leaflet-markercluster';
 			}
 		}
 

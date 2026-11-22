@@ -2300,6 +2300,97 @@ button.mapp-icons-edit-set-color {
 	padding: 5px;
 }
 
+/* Styler: controls on the left, live preview map on the right */
+.mapp-style-neutral {
+	display: flex;
+	gap: 15px;
+	margin-top: 5px;
+}
+
+.mapp-style-neutral-controls {
+	flex: 0 0 240px;
+}
+
+.mapp-style-neutral-preview {
+	flex: 1;
+	min-width: 0;
+}
+
+/* The preview is a fixed view (thumbnails are captured from it), so no zoom, fullscreen or locate buttons.
+   Attribution and logo stay. */
+.mapp-style-neutral-preview .mapp-leaflet-control,
+.mapp-style-neutral-preview .mapboxgl-ctrl-group,
+.mapp-style-neutral-preview .maplibregl-ctrl-group {
+	display: none;
+}
+
+.mapp-style-neutral-choice {
+	margin-bottom: 10px;
+}
+
+.mapp-style-neutral-color {
+	align-items: center;
+	display: flex;
+	gap: 8px;
+	margin: 4px 0;
+}
+
+.mapp-style-neutral-color-label {
+	width: 80px;
+}
+
+/* One flat swatch: no stretching, no padding or border around the browser's own swatch */
+.mapp-style-edit-form .mapp-style-neutral-color input[type=color] {
+	-webkit-appearance: none;
+	appearance: none;
+	border: 1px solid #8c8f94;
+	border-radius: 3px;
+	cursor: pointer;
+	flex: 0 0 auto;
+	height: 24px;
+	min-height: 0;
+	padding: 0;
+	width: 40px;
+}
+
+.mapp-style-neutral-color input[type=color]::-webkit-color-swatch-wrapper {
+	padding: 0;
+}
+
+.mapp-style-neutral-color input[type=color]::-webkit-color-swatch {
+	border: none;
+	border-radius: 2px;
+}
+
+.mapp-style-neutral-color input[type=color]::-moz-color-swatch {
+	border: none;
+	border-radius: 2px;
+}
+
+.mapp-style-neutral-default, .mapp-style-neutral-note {
+	opacity: .6;
+}
+
+/* Checkboxes: box beside its label, at its own size (the edit form stacks labels and stretches inputs) */
+.mapp-style-neutral .mapp-control-checkbox {
+	display: block;
+}
+
+.mapp-style-neutral .mapp-control-checkbox label {
+	align-items: center;
+	flex-direction: row;
+	gap: 6px;
+	margin: 4px 0;
+}
+
+.mapp-style-neutral .mapp-control-checkbox input {
+	flex: 0 0 auto;
+}
+
+.mapp-style-neutral-note {
+	margin: 4px 0 8px;
+}
+
 .mapp-style-snazzy-modal {
 	height: 90vh;
 	width: 720px;
@@ -2901,4 +2992,40 @@ a.mapp-deactivate-help {
 
 .mapp-destructive, .mapp-destructive:active, .mapp-destructive:hover {
 	color: #b32d2e;
+}
+/*
+	-----------------------------------------------------------------------------------
+	Drawing toolbar 
+	-----------------------------------------------------------------------------------
+*/
+
+.mapp-drawing-toolbar {
+	background-color: white;
+	border-radius: 2px;
+	box-shadow: rgb(0 0 0 / 30%) 0px 1px 4px -1px;
+	display: flex;
+	left: 50%;
+	overflow: hidden;
+	position: absolute;
+	top: 10px;
+	transform: translateX(-50%);
+	z-index: 1000;
+}
+
+.mapp-drawing-tool {
+	align-items: center;
+	color: #666;
+	cursor: pointer;
+	display: flex;
+	height: 34px;
+	justify-content: center;
+	width: 38px;
+}
+
+.mapp-drawing-tool + .mapp-drawing-tool { border-left: 1px solid #e6e6e6; }
+.mapp-drawing-tool:hover { background-color: #f4f4f4; color: #222; }
+
+.mapp-drawing-tool.mapp-active {
+	background-color: #e8f0fe;
+	color: #1a73e8;
 }

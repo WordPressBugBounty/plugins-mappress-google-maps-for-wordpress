@@ -76,10 +76,13 @@ class Mappress_Options extends Mappress_Obj {
 			array('width' => '100vw', 'height' => '100vh')
 		),
 		$sort,
+		$spiderfy = true,
+		$spiderfyColor,
 		$style,
 		$styles = array(),		// deprecated
 		$stylesGoogle = array(),
 		$stylesMapbox = array(),
+		$stylesNeutral = array(),		// Test-only styler (MAPP_STYLER): engine-neutral styles, kept apart from the engine lists
 		$thumbs = true,			// deprecated
 		$thumbSize = 'medium',
 		$thumbsPopup = 'left',
@@ -225,10 +228,20 @@ class Mappress_Settings {
 		$setting = ($options->engine == 'google') ? 'stylesGoogle' : 'stylesMapbox';
 		$i = array_search($args->id, array_column($options->$setting, 'id'));
 
-		//unset($options->$setting[$key]);
+		// A styler style lives in its own list
+		if ($i === false && defined('MAPP_STYLER')) {
+			$setting = 'stylesNeutral';
+			$i = array_search($args->id, array_column($options->$setting, 'id'));
+		}
+
+		// Not found: array_splice() would read false as index 0 and delete the FIRST style
+		if ($i === false)
+			Mappress::ajax_response('Style not found');
+
 		array_splice($options->$setting, $i, 1);
 		$options->save();
-		Mappress::ajax_response('OK', $options->$setting);
+		Mappress::$options = $options;
+		Mappress::ajax_response('OK', Mappress::get_user_styles());
 	}
 
 	// Save map style, for JSON styles will assign an ID if none exists
@@ -247,6 +260,13 @@ class Mappress_Settings {
 		$options = Mappress_Options::get();
 		$setting = ($options->engine == 'google') ? 'stylesGoogle' : 'stylesMapbox';
 
+		// Test-only styler styles go to their own list, so they never mix with the engine's
+		if (isset($style->provider) && $style->provider == 'neutral') {
+			if (!defined('MAPP_STYLER'))
+				Mappress::ajax_response('Styler is not enabled');
+			$setting = 'stylesNeutral';
+		}
+
 		// Update if style has an ID, otherwise treat it as new.  New Snazzy styles have an ID, otherwise assign uniqid
 		$id = (isset($style->id) && $style->id) ? $style->id : null;        
 		$i = ($id) ? array_search($id, array_column($options->$setting, 'id')) : false;
@@ -258,7 +278,8 @@ class Mappress_Settings {
 			$options->{$setting}[$i] = $style;
 		}
 		$options->save();
-		Mappress::ajax_response('OK', $options->$setting);
+		Mappress::$options = $options;
+		Mappress::ajax_response('OK', Mappress::get_user_styles());
 	}
 
 	// Save one or more options
@@ -306,12 +327,6 @@ class Mappress_Settings {
 		// If license changed, clear cache so it re-checks on next load
 		if (isset($settings->license) && $settings->license && $settings->license != Mappress::$options->license)
 			Mappress::$updater->clear_cache();        
-
-		// Update() converts strings to booleans, but it's not recursive, so explicitly convert nested booleans inside arrays
-		if (isset($settings->clusteringOptions['spiderfyOnMaxZoom']))
-			$settings->clusteringOptions['spiderfyOnMaxZoom'] = ($settings->clusteringOptions['spiderfyOnMaxZoom'] == "true") ? true : false;
-		if (isset($settings->clusteringOptions['showCoverageOnHover']))
-			$settings->clusteringOptions['showCoverageOnHover'] = ($settings->clusteringOptions['showCoverageOnHover'] == "true") ? true : false;
 
 		// If all sizes were deleted, add one back in
 		if (!isset($settings->sizes) || empty($settings->sizes))
@@ -438,6 +453,7 @@ class Mappress_Settings {
 		// Don't send over styles, they're saved via ajax
 		unset($state->stylesMapbox);
 		unset($state->stylesGoogle);
+		unset($state->stylesNeutral);
 
 		// Convert PHP associative arrays to object arrays for JS
 		self::assoc($state->autoicons['values'], false);
@@ -570,10 +586,13 @@ class Mappress_Settings {
 		$usage->license = (Mappress::$options->license) ? true : false;
 		$usage->filters = (Mappress::$options->filters) ? true : false;
 		$usage->mapbox = (Mappress::$options->mapbox) ? true : false;
+		$usage->tileService = Mappress::get_tile_service();			// Tiles actually shown (google, ofm or mapbox), not the raw setting
+		$usage->stylesMapbox = count((array) Mappress::$options->stylesMapbox);
 		$usage->autoicons = Mappress::$options->autoicons && isset(Mappress::$options->autoicons['key']);
 		$usage->multisite = is_multisite();
 		$usage->count1 = $wpdb->get_var("SELECT count(*) from $maps_table");
 		$usage->complianz = Mappress::is_plugin_active('complianz');
+		$usage->wpml = class_exists('SitePress');			// Same check as Mappress_WPML::register()
 		$usage->amp = Mappress::is_plugin_active('amp');
 		return $usage;
 	}
@@ -613,6 +632,23 @@ class Mappress_Settings {
 		$body .= "<div class='mapp-review-options'>" . $review_link . $no_link . $help_link . "</div>";
 		$body .= "</div>";
 		Mappress::$notices['review'] = array('review', $body);
+	}
+
+	// German-language admins only.  Text is English on purpose (volunteers must work in English) and not in the POT
+	static function translate_admin_notice() {
+		if (strpos(get_user_locale(), 'de') !== 0)
+			return;
+
+		$screen = get_current_screen();
+		if (!$screen || (!in_array($screen->base, array('dashboard', 'plugins'), true) && strpos($screen->id, 'mappress') === false))
+			return;
+
+		$link = "<a class='button button-primary mapp-dismiss' href='https://mappresspro.com/contact' target='_blank'>I can help</a>";
+		$body = "<p><strong>Help translate MapPress into German</strong></p>"
+			. "<p>Are you fluent in German and English? I'm looking for someone to review and maintain the German translation of MapPress on translate.wordpress.org. "
+			. "In return, you'll get a free MapPress Pro license for as long as you keep the translation up to date.</p>"
+			. "<p>$link</p><p>~ Chris Richardson</p>";
+		Mappress::$notices['translate_de'] = array('info', $body);
 	}
 
 	static function iframes_required() {
