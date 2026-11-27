@@ -56,9 +56,9 @@ class Mappress_Compliance {
 			return $tags;
 		}
 		
-		if (Mappress::$options->engine == 'google') {
-			// Google Maps — requires consent (tracks users)
-			// maps.googleapis.com is loaded dynamically by index_mappress.js (not a WP-enqueued script),
+		if (Mappress::$options->engine == 'google' || Mappress::$options->engine == 'mapboxgl') {
+			// Google Maps and Mapbox GL — require consent (track users)
+			// Their libraries are loaded dynamically by index_mappress.js (not WP-enqueued scripts),
 			// so we only block index_mappress.js.  Complianz fires it automatically on consent.
 			$tags[] = array(
 				'name' => 'mappress',
@@ -75,9 +75,9 @@ class Mappress_Compliance {
 		}
 
 		else {
-			// Mapbox tiles (Leaflet / MapLibre with Mapbox, or Mapbox GL) -- Mapbox may track.  Block the
+			// Mapbox tiles (Leaflet / MapLibre with Mapbox) -- Mapbox may track.  Block the
 			// engine's library and the bundle together, library first.
-			$libraries = array('leaflet' => 'leaflet.js', 'maplibre' => 'maplibre-gl.js', 'mapboxgl' => 'mapbox-gl.js');
+			$libraries = array('leaflet' => 'leaflet.js', 'maplibre' => 'maplibre-gl.js');
 			$library = isset($libraries[Mappress::$options->engine]) ? $libraries[Mappress::$options->engine] : 'leaflet.js';
 			$tags[] = array(
 				'name' => 'mappress',
@@ -123,10 +123,12 @@ class Mappress_Compliance {
 	// True when Complianz will hold the map until consent, so to_html() adds an empty element for its placeholder.
 	// The placeholder can't go on <mappress-map> itself: Complianz replaces that element's classes, so the map
 	// renders without 'mapp-layout' after consent.  The empty element is thrown away when the map renders.
+	//
+	// Other consent plugins can turn the element on with the 'mappress_consent_placeholder' filter, e.g.
+	// add_filter('mappress_consent_placeholder', '__return_true'), and attach their own notice to .mapp-consent
 	static function placeholder() {
-		if (!self::$complianz || Mappress::$options->iframes)
-			return false;
-		return !(self::is_self_hosted() && Mappress::get_tile_service() == 'ofm');
+		$default = self::$complianz && !Mappress::$options->iframes && !(self::is_self_hosted() && Mappress::get_tile_service() == 'ofm');
+		return apply_filters('mappress_consent_placeholder', $default);
 	}
 
 	// Leaflet and MapLibre are served from this site.  Google and Mapbox GL load from their vendors' CDNs.

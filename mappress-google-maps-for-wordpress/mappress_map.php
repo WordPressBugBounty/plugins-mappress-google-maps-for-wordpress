@@ -24,6 +24,7 @@ class Mappress_Map extends Mappress_Obj {
 		$query,
 		$radius,
 		$search,
+		$source,			
 		$status,
 		$style, 
 		$title,
@@ -39,7 +40,7 @@ class Mappress_Map extends Mappress_Obj {
 		$this->sanitize();
 		
 		// Exclude a few fields that don't need to be in the web component (pois are determined later)
-		$vars = array_diff_key(get_object_vars($this), array('otitle' => '', 'pois' => '', 'status' => '', 'title' => ''));
+		$vars = array_diff_key(get_object_vars($this), array('otitle' => '', 'pois' => '', 'source' => '', 'status' => '', 'title' => ''));
 
 		// Convert center from object or array to string, for display in attributes
 		$vars['center'] = (is_object($this->center)) ? $this->center->lat . ',' . $this->center->lng : $this->center;
@@ -82,6 +83,7 @@ class Mappress_Map extends Mappress_Obj {
 			'poiList' => $this->poiList,
 			'pois' => $json_pois,
 			'search' => $this->search,
+			'source' => $this->source,
 			'status' => $this->status,
 			'title' => $this->title,
 			'width' => $this->width,
@@ -176,19 +178,10 @@ class Mappress_Map extends Mappress_Obj {
 		if (!$post)
 			die(sprintf(__('Post not found', 'mappress-google-maps-for-wordpress'), $oid));
 			
-		// Check auths for logged in users and readers
-		$available = false;
-		$userid = get_current_user_id();
-		if ($userid) {
-			if (current_user_can('read_post', $oid))
-				$available = true;
-		} else {
-			// Anonymous: only publicly-viewable posts, and never password-protected ones
-			$status_obj = get_post_status_object(get_post_status($post));
-			if ($status_obj && $status_obj->public && !post_password_required($post))
-				$available = true;
-		}
-		if (!$available)
+		// Only posts of a publicly viewable type, or posts that have a map, can be shown.
+		// Other post types are often internal data stored as published posts (coupons, form entries, etc.)
+		$viewable = is_post_type_viewable($post->post_type) || self::get_list('post', $oid, 'ids');
+		if (!$viewable || !Mappress::can_read_post($oid))
 			die(__('Post not available', 'mappress-google-maps-for-wordpress'));            
 
 		setup_postdata($post);
@@ -331,9 +324,6 @@ class Mappress_Map extends Mappress_Obj {
 			
 			$home_url = get_home_url();
 			$url = $home_url . ((stristr($home_url, '?') === false) ? '?' : '&') . 'mappress=embed&' . http_build_query($args);
-			
-			// Note that width + height attributes are required for Google AMP
-			$layout_atts = Mappress::to_atts($atts);
 			
 			// Iframes don't size like divs, so require a wrapper div			
 			$wrapper_class = trim('mapp-layout mapp-has-iframe' . $alignment_class . ' ' . $this->class);            
@@ -590,7 +580,8 @@ class Mappress_Map extends Mappress_Obj {
 		if (!$this->mapid) {
 			$sql = "INSERT INTO $maps_table (otype, oid, status, title, obj) VALUES(%s, %d, %s, %s, %s)";
 			$result = $wpdb->query($wpdb->prepare($sql, $this->otype, $this->oid, $this->status, $this->title, $obj));
-			$this->mapid = $wpdb->insert_id;            
+			// A string, like the IDs read back from the database: the editor and the map block's 'mapid' attribute expect one type
+			$this->mapid = (string) $wpdb->insert_id;
 		} else {
 			$sql = "INSERT INTO $maps_table (mapid, otype, oid, status, title, obj) VALUES(%d, %s, %d, %s, %s, %s) "
 				. " ON DUPLICATE KEY UPDATE mapid=%d, otype=%s, oid=%d, status=%s, title=%s, obj=%s ";

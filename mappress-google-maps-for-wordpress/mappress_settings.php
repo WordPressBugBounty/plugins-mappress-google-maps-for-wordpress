@@ -22,7 +22,7 @@ class Mappress_Options extends Mappress_Obj {
 		$directionsPopup = true,
 		//$directionsServer = 'https://maps.google.com',
 		$directionsText = '',
-		$engine = 'leaflet',
+		$engine = 'maplibre',
 		$filter = true,	
 		$filterMaps = false,
 		$filters = array('poi' => array(), 'post' => array(), 'user' => array()),
@@ -584,7 +584,7 @@ class Mappress_Settings {
 		$usage->wp_version = get_bloginfo('version');
 		$usage->gutenberg = version_compare( $GLOBALS['wp_version'], '5.0-beta', '>' ) && function_exists('is_plugin_active') && !is_plugin_active( 'classic-editor/classic-editor.php' );
 		$usage->license = (Mappress::$options->license) ? true : false;
-		$usage->filters = (Mappress::$options->filters) ? true : false;
+		$usage->filters = (bool) array_filter((array) Mappress::$options->filters);
 		$usage->mapbox = (Mappress::$options->mapbox) ? true : false;
 		$usage->tileService = Mappress::get_tile_service();			// Tiles actually shown (google, ofm or mapbox), not the raw setting
 		$usage->stylesMapbox = count((array) Mappress::$options->stylesMapbox);
@@ -593,7 +593,24 @@ class Mappress_Settings {
 		$usage->count1 = $wpdb->get_var("SELECT count(*) from $maps_table");
 		$usage->complianz = Mappress::is_plugin_active('complianz');
 		$usage->wpml = class_exists('SitePress');			// Same check as Mappress_WPML::register()
-		$usage->amp = Mappress::is_plugin_active('amp');
+		$wpgm_table = $wpdb->prefix . 'wpgmza_maps';			// WP Go Maps: their maps, and maps imported from them
+		$usage->wpgm = ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($wpgm_table))) == $wpgm_table) ? (int) $wpdb->get_var("SELECT count(*) FROM $wpgm_table WHERE active = 0") : 0;
+		$usage->wpgmImported = (int) $wpdb->get_var($wpdb->prepare("SELECT count(*) FROM $maps_table WHERE obj LIKE %s", '%' . $wpdb->esc_like('"source":"wpgm:') . '%'));
+
+		// Pro features in use, as one value so the report counts each combination, e.g. "mashup,search" = mashups with search and nothing else
+		$usage->mashups = (int) $wpdb->get_var("SELECT count(*) FROM $wpdb->posts WHERE post_status = 'publish' AND (post_content LIKE '%[mashup%' OR post_content LIKE '%wp:mappress/mashup%')");
+		$features = array();
+		if ($usage->mashups)
+			$features[] = 'mashup';
+		if ($usage->mashups && Mappress::$options->search)
+			$features[] = 'search';
+		if (array_filter((array) Mappress::$options->filters))
+			$features[] = 'filters';
+		if (array_filter((array) Mappress::$options->metaKeys))
+			$features[] = 'fields';
+		if ($usage->autoicons)
+			$features[] = 'icons';
+		$usage->proFeatures = ($features) ? implode(',', $features) : 'none';
 		return $usage;
 	}
 
@@ -654,8 +671,6 @@ class Mappress_Settings {
 	static function iframes_required() {
 		if (class_exists('Jetpack') && Jetpack::is_module_active( 'infinite-scroll' ))
 			return 'Jetpack infinite scroll';
-		if (Mappress::is_plugin_active('amp'))
-			return 'Google AMP';
 	}
 
 	static function options_page() {
