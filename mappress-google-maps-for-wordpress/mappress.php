@@ -5,7 +5,7 @@ Plugin URI: https://www.mappresspro.com
 Author URI: https://www.mappresspro.com
 Pro Update URI: https://www.mappresspro.com
 Description: MapPress makes it easy to add Google Maps and OpenStreetMap maps to WordPress
-Version: 2.98.1
+Version: 2.98.2
 Author: Chris Richardson
 Text Domain: mappress-google-maps-for-wordpress
 Thanks to all the translators and to Scott DeJonge for his wonderful icons
@@ -43,7 +43,7 @@ if (is_dir(dirname( __FILE__ ) . '/pro') && !(defined('MAPPRESS_FREE') && MAPPRE
 }
 
 class Mappress {
-	const VERSION = '2.98.1';
+	const VERSION = '2.98.2';
 
 	static
 		$api,
@@ -83,6 +83,9 @@ class Mappress {
 
 		add_shortcode('mappress', array(__CLASS__, 'shortcode_map'));
 		add_action('admin_notices', array(__CLASS__, 'admin_notices'));
+
+		// Section in Tools > Site Health > Info
+		add_filter('debug_information', array(__CLASS__, 'debug_information'));
 
 		// Filter to automatically add maps to post/page content
 		add_filter('the_content', array(__CLASS__, 'the_content'), 2);
@@ -133,6 +136,8 @@ class Mappress {
 		add_action('admin_init', array(__CLASS__, 'admin_init'), 10, 2);
 		add_action('current_screen', array('Mappress_Settings', 'review_admin_notice'));
 		add_action('current_screen', array('Mappress_Settings', 'translate_admin_notice'));
+		add_action('current_screen', array('Mappress_Settings', 'engine_admin_notice'));
+		add_action('admin_post_mapp_engine_switch', array('Mappress_Settings', 'admin_post_engine_switch'));
 
 		// Iframes
 		if (isset($_GET['mappress']))
@@ -462,6 +467,74 @@ class Mappress {
 		}
 	}
 
+	/**
+	* MapPress section in Tools > Site Health > Info, which a site owner can copy into a support request.
+	* API keys and the license are reported only as set / not set.
+	*/
+	static function debug_information($info) {
+		global $wpdb;
+
+		$options = self::$options;
+		$keys = self::get_api_keys();
+		$set = function($value) { return ($value) ? 'set' : 'not set'; };
+		$yesno = function($value) { return ($value) ? 'yes' : 'no'; };
+		$count = function($value) { return (is_array($value)) ? count($value) : 0; };
+		$maps_table = $wpdb->prefix . 'mapp_maps';
+		$filters = (is_array($options->filters)) ? $options->filters : array();
+
+		// A few published pages that show a map: a shortcode or block in the content, or an attached map when maps are displayed automatically
+		$attached = ($options->autodisplay) ? " OR ID IN (SELECT oid FROM $maps_table WHERE otype = 'post' AND status != 'trashed')" : '';
+		// At least one of them is a page with a mashup, if there is one
+		$is_mashup = "(post_content LIKE '%[mashup%' OR post_content LIKE '%wp:mappress/mashup%')";
+		$where = "post_status = 'publish' AND post_type != 'revision'";
+		$pages = $wpdb->get_results("SELECT ID, $is_mashup AS mashup FROM $wpdb->posts WHERE $where"
+			. " AND (post_content LIKE '%[mappress%' OR post_content LIKE '%wp:mappress/%' OR $is_mashup $attached)"
+			. " ORDER BY post_modified DESC LIMIT 5");
+
+		if (!array_filter(array_column($pages, 'mashup'))) {
+			$mashup = $wpdb->get_row("SELECT ID, 1 AS mashup FROM $wpdb->posts WHERE $where AND $is_mashup ORDER BY post_modified DESC LIMIT 1");
+			if ($mashup) {
+				$pages = array_slice($pages, 0, 4);
+				$pages[] = $mashup;
+			}
+		}
+
+		$urls = array();
+		foreach($pages as $page) {
+			$url = get_permalink($page->ID);
+			if ($url)
+				$urls[] = ($page->mashup) ? "$url (mashup)" : $url;
+		}
+
+		$fields = array(
+			'version' => array('label' => 'Version', 'value' => self::$version),
+			'engine' => array('label' => 'Mapping API', 'value' => $options->engine),
+			'tiles' => array('label' => 'Map tiles', 'value' => self::get_tile_service()),
+			'geocoder' => array('label' => 'Geocoder', 'value' => $options->geocoder),
+			'directions' => array('label' => 'Directions', 'value' => $options->directions),
+			'key_google' => array('label' => 'Google API key', 'value' => $set($keys->browser)),
+			'key_google_server' => array('label' => 'Google server API key', 'value' => $set($keys->server)),
+			'key_mapbox' => array('label' => 'Mapbox access token', 'value' => $set($keys->mapbox)),
+			'key_liq' => array('label' => 'LocationIQ key', 'value' => $set($keys->liq)),
+			'maps' => array('label' => 'Maps', 'value' => (int) $wpdb->get_var("SELECT COUNT(*) FROM $maps_table WHERE status != 'trashed'")),
+			'pages' => array('label' => 'Pages with maps (latest 5)', 'value' => ($urls) ? join(', ', $urls) : 'none found'),
+			'iframes' => array('label' => 'Compatibility mode (iframes)', 'value' => $yesno($options->iframes)),
+			'footer' => array('label' => 'Scripts in footer', 'value' => $yesno($options->footer)),
+			'clustering' => array('label' => 'Marker clustering', 'value' => $yesno($options->clustering)),
+			'autodisplay' => array('label' => 'Automatic map display', 'value' => ($options->autodisplay) ? $options->autodisplay : 'none'),
+			'post_types' => array('label' => 'Post types', 'value' => join(', ', (array) $options->postTypes)),
+			'language' => array('label' => 'Language', 'value' => ($options->language) ? $options->language : 'default'),
+			'poi_fields' => array('label' => 'POI data fields', 'value' => $count($options->poiFields)),
+			'filters' => array('label' => 'Filters', 'value' => sprintf('maps: %d, posts: %d, users: %d', $count($filters['poi'] ?? null), $count($filters['post'] ?? null), $count($filters['user'] ?? null))),
+		);
+
+		if (self::$pro)
+			$fields['license'] = array('label' => 'License', 'value' => $set($options->license));
+
+		$info['mappress'] = array('label' => 'MapPress', 'fields' => $fields);
+		return $info;
+	}
+
 	static function get_api_keys() {
 		$results = (object) array(
 			'browser' => self::$options->apiKey, 
@@ -478,7 +551,7 @@ class Mappress {
 		return $results;
 	}    
 
-	static function get_iframe($map) {
+	static function get_iframe($map, $sign = false) {
 		$styles = new WP_Styles();
 		$scripts = new WP_Scripts();
 		self::scripts_register($scripts);
@@ -486,7 +559,7 @@ class Mappress {
 		self::styles_register($styles);
 		self::styles_enqueue('frontend', $styles);
 
-		$content = $map->display(null, true);
+		$content = $map->display(null, true, $sign);
 
 		ob_start();
 		?>
@@ -539,12 +612,19 @@ class Mappress {
 		$mashup->otype = (isset($atts['otype']) && $atts['otype'] == 'user') ? 'user' : 'post';
 		$mashup->query = Mappress_Query::parse_query($atts);
 
+		// The query is trusted, and signed, if the author of the current post could edit maps anyway (or there is no post:
+		// widgets, templates).  Otherwise it gets the same rules as a visitor's query, like any query that isn't signed
+		$post = get_post();
+		$sign = !$post || user_can($post->post_author, self::cap());
+
 		// If 'hideEmpty' is set, try to suppress the map if there are no POIs
 		if ($mashup->hideEmpty) {
-			if (Mappress_Query::is_empty(Mappress_Query::public_query($mashup->query, $mashup->otype)))
+			$query = ($sign) ? Mappress_Query::trusted_query($mashup->query, $mashup->otype) : Mappress_Query::public_query($mashup->query, $mashup->otype);
+			if (Mappress_Query::is_empty($query))
 				return "";
 		}
-		return $mashup->display();
+
+		return $mashup->display(null, false, $sign);
 	}
 	
 	static function get_sample_oids($limit = 2) {
@@ -632,9 +712,7 @@ class Mappress {
 			Mappress_Query::register();
 			Mappress_Widget::register();
 			Mappress_Widget_Map::register();
-			// Disabled for now
-			if (defined('MAPP_WPGM'))
-				Mappress_Wpgm::register();
+			Mappress_Wpgm::register();
 		}
 
 		self::styles_register();
@@ -904,6 +982,17 @@ class Mappress {
 			),
 		);
 		
+		// Mapbox's classic styles.  Leaflet draws them as raster tiles and Mapbox GL draws them natively, with the same ids,
+		// so a site's default style and its maps' styles look the same when it moves from Leaflet to Mapbox GL
+		$mapbox_classic = array(
+			array('id' => 'streets', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Streets', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/streets-v11'),
+			array('id' => 'outdoors', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Outdoors', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/outdoors-v11'),
+			array('id' => 'light', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Light', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/light-v10'),
+			array('id' => 'dark', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Dark', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/dark-v10'),
+			array('id' => 'satellite', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Satellite', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/satellite-v9'),
+			array('id' => 'satellite-streets', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Satellite Streets', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/satellite-streets-v11')
+		);
+
 		// Default styles
 		if (Mappress::$options->engine == 'mapboxgl') {
 			// Shipped thumbnails: the Static Images API cannot render Standard ("Unsupported rasterarray
@@ -911,28 +1000,23 @@ class Mappress {
 			$images = Mappress::$baseurl . '/images/';
 
 			// Mapbox GL's own: all but Satellite are Mapbox Standard with a runtime 'config' (theme /
-			// lightPreset), applied by mapp-maplibre.js after the style loads.  The ids light / dark /
-			// satellite match the Leaflet / MapLibre lists, so a saved map style carries over when the
-			// engine changes; any other id falls back to the default style (mappLib.getStyle).
+			// lightPreset), applied by mapp-maplibre.js after the style loads.  Their ids are their own:
+			// light / dark / satellite belong to the classic styles, which follow.
 			$styles = array(
 				array('id' => 'standard', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Standard', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-standard.png'),
-				array('id' => 'muted', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Muted', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-muted.png', 'config' => array('theme' => 'faded')),
-				array('id' => 'light', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Light', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-light.png', 'config' => array('theme' => 'monochrome')),
-				array('id' => 'dark', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Dark', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-dark.png', 'config' => array('theme' => 'monochrome', 'lightPreset' => 'night')),
-				array('id' => 'satellite', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Satellite', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard-satellite', 'imageUrl' => $images . 'mapboxgl-satellite.png'),
+				array('id' => 'muted', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Standard Muted', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-muted.png', 'config' => array('theme' => 'faded')),
+				array('id' => 'standard-light', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Standard Light', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-light.png', 'config' => array('theme' => 'monochrome')),
+				array('id' => 'standard-dark', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Standard Dark', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard', 'imageUrl' => $images . 'mapboxgl-dark.png', 'config' => array('theme' => 'monochrome', 'lightPreset' => 'night')),
+				array('id' => 'standard-satellite', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Standard Satellite', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/standard-satellite', 'imageUrl' => $images . 'mapboxgl-satellite.png'),
 			);
+
+			// Classic styles first: the first style is the fallback (mappLib.getStyle), and it must be Streets as it is for Leaflet
+			$styles = array_merge($mapbox_classic, $styles);
 		} else if (Mappress::$options->engine != 'google') {
 			$tile_service = self::get_tile_service();
 			switch ($tile_service) { 
 				case 'mapbox' :
-					$styles = array(
-							array('id' => 'streets', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Streets', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/streets-v11'),
-							array('id' => 'outdoors', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Outdoors', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/outdoors-v11'),
-							array('id' => 'light', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Light', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/light-v10'),
-							array('id' => 'dark', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Dark', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/dark-v10'),
-							array('id' => 'satellite', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Satellite', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/satellite-v9'),
-							array('id' => 'satellite-streets', 'type' => 'standard', 'provider' => 'mapbox', 'name' => __('Satellite Streets', 'mappress-google-maps-for-wordpress'), 'url' => 'mapbox://styles/mapbox/satellite-streets-v11')
-					);
+					$styles = $mapbox_classic;
 					break;
 				case 'ofm' :
 				default:
@@ -1099,7 +1183,7 @@ class Mappress {
 
 		$register = array(
 			array("mappress-leaflet", $lib . '/leaflet/leaflet.js', null, null, $footer),
-			array("mappress-maplibre", $lib . '/maplibre/maplibre-gl.js', null, '5.18.0', $footer),
+			array("mappress-maplibre", $lib . '/maplibre/maplibre-gl.js', null, '5.24.1', $footer),
 			array("mappress-leaflet-maplibre", $lib . '/maplibre/leaflet-maplibre-gl.js', null, '0.0.22', $footer),
 			array('mappress', $js . "/index_mappress.js", $deps, self::$version, $footer),
 			array('mappress_admin', $js . "/index_mappress_admin.js", $admin_deps, self::$version, $footer)
@@ -1295,7 +1379,7 @@ class Mappress {
 		// MapLibre CSS.  Mapbox GL's library and stylesheet come from Mapbox's CDN, so they aren't enqueued: a tag in
 		// the page would reach Mapbox before consent.  The engine loads them instead (mappMapboxgl.load in mapp-maplibre.js).
 		if (self::$options->engine == 'maplibre') {
-			$styles->add('mappress-maplibre', self::$baseurl . '/lib/maplibre/maplibre-gl.css', null, '5.18.0');
+			$styles->add('mappress-maplibre', self::$baseurl . '/lib/maplibre/maplibre-gl.css', null, '5.24.1');
 			$deps[] = 'mappress-maplibre';
 		}
 
@@ -1307,7 +1391,7 @@ class Mappress {
 			// Openfreemap / maplibre
 			$tile_service = self::get_tile_service();
 			if ($tile_service == 'ofm') {
-				$styles->add('mappress-maplibre', self::$baseurl . '/lib/maplibre/maplibre-gl.css', null, '5.18.0');
+				$styles->add('mappress-maplibre', self::$baseurl . '/lib/maplibre/maplibre-gl.css', null, '5.24.1');
 				$deps[] = 'mappress-maplibre';
 			}
 		}
@@ -1353,8 +1437,9 @@ class Mappress {
 			$map = new Mappress_Map();
 		}
 
-		// The request may not change which object a map belongs to
-		unset($args['oid'], $args['pois']);
+		// The request may not change which object a map belongs to.  A signed query is read below.
+		$token = (isset($args['queryToken'])) ? $args['queryToken'] : null;
+		unset($args['oid'], $args['pois'], $args['queryToken'], $args['querytoken']);
 		if (isset($args['mapid']) || isset($args['transient']))
 			unset($args['otype']);
 		elseif (isset($args['otype']))
@@ -1363,16 +1448,24 @@ class Mappress {
 		$map->update($args);
 		$map->layout = 'left';
 
-		// Hydrate POIs for mashups.  The query comes from the request, so limit it to public posts.
-		// POIs are prepared here, once: the query prepares its own, other maps are prepared directly
-		if ($map->query) {
-			$result = Mappress_Query::query(array('query' => Mappress_Query::public_query($map->query, $map->otype), 'otype' => $map->otype));
+		// Mashups: a signed query is the author's and replaces any query in the request.  A query that isn't signed comes
+		// from the request (pages cached before signing), so it is limited by the rules for visitors.
+		$otype = ($map->otype == 'user') ? 'user' : 'post';
+		$base = (class_exists('Mappress_Query')) ? Mappress_Query::verify($token, $otype) : null;
+		$map->queryToken = null;
+		if ($base !== null)
+			$map->query = $base;
+
+		// Hydrate POIs for mashups.  POIs are prepared here, once: the query prepares its own, other maps are prepared directly
+		if ($map->query && class_exists('Mappress_Query')) {
+			$query = ($base !== null) ? Mappress_Query::trusted_query($map->query, $otype) : Mappress_Query::request_query($map->query, $otype);
+			$result = Mappress_Query::query(array('query' => $query, 'otype' => $otype));
 			$map->pois = $result->pois;
 		} else {
 			$map->prepare();
 		}
 
-		echo self::get_iframe($map);
+		echo self::get_iframe($map, $base !== null);
 		die();
 	}
 

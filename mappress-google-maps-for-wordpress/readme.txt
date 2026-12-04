@@ -3,9 +3,9 @@ Contributors: chrisvrichardson
 Donate link: https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=4339298
 Tags: map, maps, google maps, openstreetmap, leaflet
 Requires at least: 6.3
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 2.98.1
+Stable tag: 2.98.2
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -106,7 +106,7 @@ MapLibre maps using OpenFreeMap need no API key or billing setup, or choose Goog
 Yes.  MapPress includes a Gutenberg map block and full classic editor support, and you can place maps anywhere using a shortcode or directly in PHP.
 
 = Is MapPress GDPR compliant? Does it set cookies or track visitors? =
-MapPress itself sets no cookies and doesn't track visitors. Its default maps load tiles from OpenFreeMap, which says it uses no cookies. Google Maps and Mapbox may track users, but with the Complianz consent plugin, MapPress blocks them until a visitor consents.
+MapPress itself sets no cookies and doesn't track visitors. Its default maps load tiles from OpenFreeMap, which says it uses no cookies. Google Maps and Mapbox may track users; a consent plugin such as Complianz or Cookie Rocks can hold those maps until a visitor consents. Maps also contact a geocoding service (Nominatim, Mapbox, LocationIQ or Google, chosen in the MapPress settings) when a visitor searches for an address or when a map is centered on an address.
 
 = Does MapPress work with caching plugins? =
 Yes.  If a map stops loading after enabling aggressive JavaScript optimization, exclude the MapPress scripts from minification or deferral.  If markers or clusters disappear after updating MapPress, your caching plugin is probably serving an old combined CSS file: clear its cache, including minified CSS and JavaScript.
@@ -134,6 +134,19 @@ Please [contact us](https://mappresspro.com/contact).  Thanks to the security re
 9. Pro: filters for mashups and maps, by post type, category, tag or custom field
 
 == Changelog ==
+
+= 2.98.2 =
+* Added: cluster radius setting, and a clusterRadius shortcode attribute to set the radius for a single map or mashup, for example [mashup clusterRadius="40"]
+* Added: import maps, markers and shapes from WP Go Maps
+* Added: data field values can have a parent.  A filter on a parent value also shows its sub-values
+* Added: shape editing with MapLibre GL and Mapbox GL
+* Added: Mappress_Compliance::services() tells consent plugins which map and geocoding services the maps on a page contact
+* Changed: the name of a data field and the keys of its values can no longer be changed once saved
+* Changed: MapLibre GL JS updated to 5.24.1
+* Changed: mashup queries are signed and mashups work without restriction
+* Changed: cluster numbers are now white, and are no longer affected by custom CSS that recolors all map text
+* Fixed: address search failed silently when the Mapbox, Nominatim or LocationIQ geocoder rejected the request. Admins now see an alert, and the error is logged to the browser console
+* Fixed: with the Mapbox geocoder, addresses containing #, ? or / could not be found
 
 = 2.98.1 =
 * Added: MapLibre GL and Mapbox GL as new mapping engines featuring smooth vector GL maps

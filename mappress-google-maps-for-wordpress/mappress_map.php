@@ -3,6 +3,7 @@ class Mappress_Map extends Mappress_Obj {
 	var $alignment,
 		$center,
 		$class,     
+		$clusterRadius,
 		$filter,
 		$geolocate,
 		$height,
@@ -22,6 +23,7 @@ class Mappress_Map extends Mappress_Obj {
 		$otype,
 		$poiList,
 		$query,
+		$queryToken,
 		$radius,
 		$search,
 		$source,			
@@ -95,6 +97,7 @@ class Mappress_Map extends Mappress_Obj {
 		// Note that most map fields aren't output as attributes, and width/height are parsed to numeric on output
 		$this->name = sanitize_text_field($this->name);
 		$this->title = sanitize_text_field($this->title);    
+		$this->clusterRadius = absint($this->clusterRadius) ?: null;		// Pixels; the map limits it to 20-200
 		
 		if ($saving) {
 			$this->width = Mappress_Settings::sanitize_dims($this->width);
@@ -276,7 +279,7 @@ class Mappress_Map extends Mappress_Obj {
 	*
 	* @param mixed $atts - override attributes.  Attributes applied from options -> map -> $atts
 	*/
-	function display($atts = null, $in_iframe = false) {
+	function display($atts = null, $in_iframe = false, $sign = false) {
 		static $div = 0;
 
 		$this->update($atts);
@@ -287,7 +290,7 @@ class Mappress_Map extends Mappress_Obj {
 			$div++;
 		}
 
-		return $this->display_web_component(null, $in_iframe);
+		return $this->display_web_component(null, $in_iframe, $sign);
 	}
 
 	/**
@@ -295,7 +298,7 @@ class Mappress_Map extends Mappress_Obj {
 	*
 	* @param mixed $atts - override attributes.  Attributes applied from options -> map -> $atts
 	*/
-	function display_web_component($atts = null, $in_iframe = false) {
+	function display_web_component($atts = null, $in_iframe = false, $sign = false) {
 		$alignment = ($this->alignment) ? $this->alignment : Mappress::$options->alignment;
 		$alignment_class = ($alignment) ? ' align' . $alignment. ' mapp-align-' . $alignment : '';
 
@@ -305,8 +308,15 @@ class Mappress_Map extends Mappress_Obj {
 		// that left a mashup a 68px map under its 50px header, so percentage heights get a floor.  Pixel heights are exact.
 		$style .= (stristr($dims->height, '%')) ? sprintf("height: auto; aspect-ratio: 100/%d; min-height: 250px;", (int) $dims->height)  : "height: {$dims->height};";
 		
+		// A token is only ever set here, for a query the caller vouches for ($sign).  One that arrived in attributes is dropped
+		$this->queryToken = null;
+
 		// iframe container
 		if (Mappress::$options->iframes && !$in_iframe) {
+			// A signed query travels in its token
+			if ($sign && $this->query && class_exists('Mappress_Query'))
+				$this->queryToken = Mappress_Query::sign($this->query, ($this->otype == 'user') ? 'user' : 'post');
+
 			// Convert booleans to strings for iframe atts
 			$args = array_map(function($arg) { if (is_bool($arg)) return ($arg) ? "true" : "false"; else return $arg; }, (array) $this);
 			
@@ -315,6 +325,8 @@ class Mappress_Map extends Mappress_Obj {
 			// Query or mapid - no POIs in iframe URL
 			if ($this->query || $this->mapid) {
 				unset($args['pois']);
+				if ($this->queryToken)
+					unset($args['query']);
 			} else {
 				// Programmatic - URL contains only transient id
 				$transient = 'mapp-iframe-' . md5(json_encode($this));
@@ -327,6 +339,10 @@ class Mappress_Map extends Mappress_Obj {
 			
 			// Iframes don't size like divs, so require a wrapper div			
 			$wrapper_class = trim('mapp-layout mapp-has-iframe' . $alignment_class . ' ' . $this->class);            
+
+			// Tell consent plugins which services this map contacts
+			Mappress_Compliance::add_map($this);
+
 			return "<div id='{$this->name}' class='$wrapper_class' style='$style'>"
 				. "<iframe class='mapp-iframe ' src='$url' scrolling='no' loading='lazy'></iframe>"
 				. "</div>";
@@ -346,6 +362,13 @@ class Mappress_Map extends Mappress_Obj {
 			
 			// Last chance to alter map before display
 			do_action('mappress_map_display', $this);
+
+			// Tell consent plugins which services this map contacts
+			Mappress_Compliance::add_map($this);
+
+			// Sign the query as it will be displayed
+			if ($sign && $this->query && class_exists('Mappress_Query'))
+				$this->queryToken = Mappress_Query::sign($this->query, ($this->otype == 'user') ? 'user' : 'post');
 			Mappress::scripts_enqueue();
 			return $this->to_html();
 		}

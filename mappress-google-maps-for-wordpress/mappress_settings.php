@@ -651,21 +651,101 @@ class Mappress_Settings {
 		Mappress::$notices['review'] = array('review', $body);
 	}
 
-	// German-language admins only.  Text is English on purpose (volunteers must work in English) and not in the POT
+	// Ask admins of some languages for a translation reviewer.  Text is English on purpose (volunteers must work in English) and not in the POT
 	static function translate_admin_notice() {
-		if (strpos(get_user_locale(), 'de') !== 0)
+		// Locale prefix => language name.  German was removed once a volunteer started reviewing it
+		$languages = array('it' => 'Italian', 'ja' => 'Japanese');
+
+		$prefix = substr(get_user_locale(), 0, 2);
+		if (!isset($languages[$prefix]))
 			return;
 
 		$screen = get_current_screen();
 		if (!$screen || (!in_array($screen->base, array('dashboard', 'plugins'), true) && strpos($screen->id, 'mappress') === false))
 			return;
 
+		$name = $languages[$prefix];
 		$link = "<a class='button button-primary mapp-dismiss' href='https://mappresspro.com/contact' target='_blank'>I can help</a>";
-		$body = "<p><strong>Help translate MapPress into German</strong></p>"
-			. "<p>Are you fluent in German and English? I'm looking for someone to review and maintain the German translation of MapPress on translate.wordpress.org. "
+		$body = "<p><strong>Help translate MapPress into $name</strong></p>"
+			. "<p>Are you fluent in $name and English? I'm looking for someone to review and maintain the $name translation of MapPress on translate.wordpress.org. "
 			. "In return, you'll get a free MapPress Pro license for as long as you keep the translation up to date.</p>"
 			. "<p>$link</p><p>~ Chris Richardson</p>";
-		Mappress::$notices['translate_de'] = array('info', $body);
+		Mappress::$notices['translate_' . $prefix] = array('info', $body);
+	}
+
+	/**
+	* The engine that replaces Leaflet for this site, or null if it doesn't use Leaflet:
+	* OpenFreeMap tiles -> MapLibre GL (same tiles, no key), Mapbox tiles -> Mapbox GL (same styles, same token)
+	*/
+	static function engine_switch_target() {
+		if (Mappress::$options->engine != 'leaflet')
+			return null;
+		return (Mappress::get_tile_service() == 'mapbox') ? 'mapboxgl' : 'maplibre';
+	}
+
+	/**
+	* Offer sites that use Leaflet a switch to the engine that replaces it.  Sites on Google are not asked.
+	*/
+	static function engine_admin_notice() {
+		if (!current_user_can('manage_options'))
+			return;
+
+		$screen = get_current_screen();
+		if (!$screen || (!in_array($screen->base, array('dashboard', 'plugins'), true) && strpos($screen->id, 'mappress') === false))
+			return;
+
+		// Result of a switch that was just made
+		$transient = 'mappress_engine_result_' . get_current_user_id();
+		$result = get_transient($transient);
+		if ($result) {
+			delete_transient($transient);
+			$name = ($result === 'mapboxgl') ? 'Mapbox GL' : 'MapLibre GL';
+			Mappress::$notices['engine_result'] = array('success', sprintf(__('MapPress is now using %s.  You can change this at any time in the MapPress settings, under Mapping API.', 'mappress-google-maps-for-wordpress'), $name));
+			return;
+		}
+
+		$target = self::engine_switch_target();
+		if (!$target)
+			return;
+
+		$url = wp_nonce_url(admin_url('admin-post.php?action=mapp_engine_switch'), 'mapp_engine_switch');
+
+		if ($target == 'mapboxgl') {
+			$button = sprintf("<a class='button button-primary' href='%s'>%s</a>", esc_url($url), __('Switch to Mapbox GL', 'mappress-google-maps-for-wordpress'));
+			$body = "<p><strong>" . __('Switch your maps to Mapbox GL', 'mappress-google-maps-for-wordpress') . "</strong></p>"
+				. "<p>" . __('MapPress can now draw your Mapbox maps with Mapbox GL, with smooth zooming and maps that stay sharp at every zoom level.  Your maps, markers, map styles and settings stay as they are, your Mapbox access token is used as before, and you can switch back at any time in the MapPress settings.', 'mappress-google-maps-for-wordpress') . "</p>"
+				. "<p>" . __('Leaflet, and Mapbox maps drawn with Leaflet, will be retired soon.', 'mappress-google-maps-for-wordpress') . ' ' . __('Mapbox counts usage for Mapbox GL by map loads instead of by map tiles, so please check the usage in your Mapbox account after switching.', 'mappress-google-maps-for-wordpress') . "</p>"
+				. "<p>" . $button . "</p>";
+			Mappress::$notices['engine_switch_mapbox'] = array('info', $body);
+		} else {
+			$button = sprintf("<a class='button button-primary' href='%s'>%s</a>", esc_url($url), __('Switch to MapLibre GL', 'mappress-google-maps-for-wordpress'));
+			$body = "<p><strong>" . __('Switch your maps to MapLibre GL', 'mappress-google-maps-for-wordpress') . "</strong></p>"
+				. "<p>" . __('MapPress now includes MapLibre GL, a newer way of drawing maps with smooth zooming and maps that stay sharp at every zoom level.  Your maps, markers and settings stay as they are, no API key is needed, and you can switch back at any time in the MapPress settings.', 'mappress-google-maps-for-wordpress') . "</p>"
+				. "<p>" . __('MapLibre GL is replacing Leaflet, which will be retired soon.', 'mappress-google-maps-for-wordpress') . "</p>"
+				. "<p>" . $button . "</p>";
+			Mappress::$notices['engine_switch'] = array('info', $body);
+		}
+	}
+
+	static function admin_post_engine_switch() {
+		check_admin_referer('mapp_engine_switch');
+		if (!current_user_can('manage_options'))
+			wp_die(__('Not authorized', 'mappress-google-maps-for-wordpress'));
+
+		// Same change as picking the engine in the settings: MapLibre GL draws only OpenFreeMap tiles, Mapbox GL only Mapbox tiles
+		$target = self::engine_switch_target();
+		if ($target) {
+			Mappress::$options->engine = $target;
+			Mappress::$options->tileService = ($target == 'mapboxgl') ? 'mapbox' : 'ofm';
+			Mappress::$options->save();
+
+			// The result notice may have been dismissed after an earlier switch
+			Mappress::admin_notices_dismiss('engine_result', false);
+			set_transient('mappress_engine_result_' . get_current_user_id(), $target, 300);
+		}
+
+		wp_safe_redirect(wp_get_referer() ? wp_get_referer() : admin_url('admin.php?page=mappress'));
+		exit;
 	}
 
 	static function iframes_required() {

@@ -1735,15 +1735,15 @@ div.mapp-control {
 	transition : background-color 0.3s ease-out;
 }
 
-/* Cluster colors */
+/* Cluster colors.  The count is !important so a site-wide rule like '.mapp-layout * { color : ... !important }' cannot make it unreadable */
 .mapp-cluster-small { background-color : #C0DD97; }
-.mapp-cluster-small .mapp-cluster-inner { background-color : #639922; color : #EAF3DE; }
+.mapp-cluster-small .mapp-cluster-inner { background-color : #639922; color : #fff !important; }
 
 .mapp-cluster-medium { background-color : #FAC775; }
-.mapp-cluster-medium .mapp-cluster-inner { background-color : #BA7517; color : #FAEEDA; }
+.mapp-cluster-medium .mapp-cluster-inner { background-color : #BA7517; color : #fff !important; }
 
 .mapp-cluster-large { background-color : #F5C4B3; }
-.mapp-cluster-large .mapp-cluster-inner { background-color : #D85A30; color : #FAECE7; }
+.mapp-cluster-large .mapp-cluster-inner { background-color : #D85A30; color : #fff !important; }
 
 .mapp-cluster, .mapp-cluster-inner { transition : background-color 0.3s ease-out, translate 0.3s ease-out; }
 

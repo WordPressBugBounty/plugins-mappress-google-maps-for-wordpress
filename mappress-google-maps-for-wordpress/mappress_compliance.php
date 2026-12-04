@@ -3,6 +3,9 @@ class Mappress_Compliance {
 
 	static $complianz = false;
 
+	// Third-party services contacted by the maps output so far on this page (see services())
+	static $services = array('load' => array(), 'search' => array());
+
 	static function register() {
 		if (Mappress::is_plugin_active('complianz') || defined('cmplz_premium') ) {
 			self::$complianz = true;
@@ -129,6 +132,69 @@ class Mappress_Compliance {
 	static function placeholder() {
 		$default = self::$complianz && !Mappress::$options->iframes && !(self::is_self_hosted() && Mappress::get_tile_service() == 'ofm');
 		return apply_filters('mappress_consent_placeholder', $default);
+	}
+
+	/**
+	* For consent plugins: the third-party services contacted by the maps on the current page.
+	*
+	* Returns array('load' => array(...), 'search' => array(...)):
+	*   load   - contacted as soon as a map loads: its tiles, plus the geocoder if a map is centered on an address
+	*   search - contacted only when a visitor searches for an address (or the page is opened with the search URL parameter)
+	*
+	* Services are 'google', 'mapbox', 'ofm' (OpenFreeMap), 'nominatim' and 'liq' (LocationIQ).
+	*
+	* Maps are counted as they are output, so call this after the page content, e.g. from an output buffer or wp_footer.
+	* It reports who is contacted, not whether consent is needed.
+	*/
+	static function services() {
+		return self::$services;
+	}
+
+	// Count one map's services towards the page.  Called by Mappress_Map as each map is output.
+	static function add_map($map) {
+		foreach(self::map_services($map) as $when => $services)
+			self::$services[$when] = array_values(array_unique(array_merge(self::$services[$when], $services)));
+	}
+
+	// Services contacted by a single map.  This mirrors what the map does in the browser: see mapp-map.js
+	// (centering, hasSearch) and mapp-geocoding.js (parse).
+	static function map_services($map) {
+		$options = Mappress::$options;
+		$load = array(Mappress::get_tile_service());
+		$search = array();
+
+		// The Google engine always uses the Google geocoder
+		$geocoder = ($options->engine == 'google') ? 'google' : $options->geocoder;
+		$geocoder = (empty($geocoder)) ? 'nominatim' : $geocoder;
+
+		// A center that is an address is geocoded when the map loads, unless the map centers on the visitor instead
+		$geolocate = $options->geolocate || !empty($map->geolocate) || $map->center === 'user';
+		if (!$geolocate && self::is_address($map->center))
+			$load[] = $geocoder;
+
+		// Address search is a Pro feature.  The search URL parameter is geocoded whenever it is present.
+		$has_search = is_bool($map->search) ? $map->search : (($map->query) ? $options->search : $options->searchMaps);
+		if ((Mappress::$pro && $has_search) || !empty($options->searchParam))
+			$search[] = $geocoder;
+
+		return array('load' => array_values(array_unique($load)), 'search' => $search);
+	}
+
+	// True if a map center needs geocoding: not empty, not a lat/lng, and not a URL
+	static function is_address($center) {
+		if (empty($center) || !is_string($center))
+			return false;
+
+		$center = trim($center);
+		if ($center === '' || substr($center, 0, 4) == 'http')
+			return false;
+
+		// "lat,lng" - the browser reads each part with parseFloat(), so only the start of each part has to be numeric
+		$parts = explode(',', $center);
+		if (count($parts) == 2 && preg_match('/^\s*[-+]?(\d|\.\d)/', $parts[0]) && preg_match('/^\s*[-+]?(\d|\.\d)/', $parts[1]))
+			return false;
+
+		return true;
 	}
 
 	// Leaflet and MapLibre are served from this site.  Google and Mapbox GL load from their vendors' CDNs.

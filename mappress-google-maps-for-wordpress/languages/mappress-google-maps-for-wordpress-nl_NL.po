@@ -8,7 +8,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "POT-Creation-Date: 2026-11-05T02:59:52+00:00\n"
-"PO-Revision-Date: 2026-11-07 20:48+0000\n"
+"PO-Revision-Date: 2026-11-26 05:01+0000\n"
 "Language: nl_NL\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: mappress-google-maps-for-wordpress\n"
@@ -591,3 +591,52 @@ msgstr "In"
 #: templates/mashup-modal.php:28
 msgid " Tagged "
 msgstr " Tags:"
+
+#: pro/mappress_wpgm.php
+msgid "Imported from WP Go Maps: maps: %1$d, markers: %2$d, shapes: %3$d."
+msgstr "Geïmporteerd uit WP Go Maps: kaarten: %1$d, markeringen: %2$d, vormen: %3$d."
+
+#: pro/mappress_wpgm.php
+msgid "Import maps"
+msgstr "Kaarten importeren"
+
+#: pro/mappress_wpgm.php
+msgid "Import your maps from WP Go Maps"
+msgstr "Importeer je kaarten uit WP Go Maps"
+
+#: pro/mappress_wpgm.php
+msgid "MapPress found maps created with WP Go Maps: %d.  Import them, with their markers and shapes, into MapPress.  Your WP Go Maps data is not changed."
+msgstr "MapPress heeft kaarten gevonden die met WP Go Maps zijn gemaakt: %d.  Importeer ze met hun markeringen en vormen in MapPress.  Je WP Go Maps-gegevens worden niet gewijzigd."
+
+#: pro/mappress_wpgm.php
+msgid "Not authorized"
+msgstr "Niet geautoriseerd"
+
+#: pro/mappress_wpgm.php
+msgid "More details"
+msgstr "Meer details"
+
+#: pro/mappress_wpgm.php
+msgid "Category"
+msgstr "Categorie"
+
+#. Description of the plugin
+#: mappress.php
+msgid "MapPress makes it easy to add Google Maps and OpenStreetMap maps to WordPress"
+msgstr "Met MapPress voeg je eenvoudig Google Maps- en OpenStreetMap-kaarten toe aan WordPress"
+
+#: mappress.php
+msgid "Map %1$d is in the trash, so it is not displayed.  Restore it from the %2$s."
+msgstr "Kaart %1$d staat in de prullenbak en wordt daarom niet getoond.  Herstel de kaart vanuit de %2$s."
+
+#: mappress.php
+msgid "map library"
+msgstr "kaartbibliotheek"
+
+#: pro/mappress_wpgm.php
+msgid "MapPress found %d map(s) created with WP Go Maps.  Import them, with their markers and shapes, into MapPress.  Your WP Go Maps data is not changed."
+msgstr "MapPress heeft %d kaart(en) gevonden die met WP Go Maps zijn gemaakt.  Importeer ze met hun markeringen en vormen in MapPress.  Je WP Go Maps-gegevens worden niet gewijzigd."
+
+#: mappress.php
+msgid "Visitors cannot see this map because it is attached to a post that is not public: %s.  Make the post public, or detach the map from it."
+msgstr "Bezoekers kunnen deze kaart niet zien omdat hij is gekoppeld aan een bericht dat niet openbaar is: %s.  Maak het bericht openbaar of ontkoppel de kaart."
