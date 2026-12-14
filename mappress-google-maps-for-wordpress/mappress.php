@@ -5,7 +5,7 @@ Plugin URI: https://www.mappresspro.com
 Author URI: https://www.mappresspro.com
 Pro Update URI: https://www.mappresspro.com
 Description: MapPress makes it easy to add Google Maps and OpenStreetMap maps to WordPress
-Version: 2.98.3
+Version: 2.98.5
 Author: Chris Richardson
 Text Domain: mappress-google-maps-for-wordpress
 Thanks to all the translators and to Scott DeJonge for his wonderful icons
@@ -46,7 +46,7 @@ if (is_dir(dirname( __FILE__ ) . '/pro') && !(defined('MAPPRESS_FREE') && MAPPRE
 }
 
 class Mappress {
-	const VERSION = '2.98.3';
+	const VERSION = '2.98.5';
 
 	static
 		$api,
@@ -138,6 +138,7 @@ class Mappress {
 		add_action('activate_' . self::$basename, array(__CLASS__, 'activate'), 10, 2);
 		add_action('admin_init', array(__CLASS__, 'admin_init'), 10, 2);
 		add_action('current_screen', array('Mappress_Settings', 'review_admin_notice'));
+		add_action('mappress_map_save', array('Mappress_Settings', 'review_map_save'));
 		add_action('current_screen', array('Mappress_Settings', 'translate_admin_notice'));
 		add_action('current_screen', array('Mappress_Settings', 'engine_admin_notice'));
 		add_action('admin_post_mapp_engine_switch', array('Mappress_Settings', 'admin_post_engine_switch'));
@@ -262,6 +263,7 @@ class Mappress {
 		if (self::$pro) {
 			Mappress_Import::import_page();
 			Mappress_Copy::page();
+			Mappress_Wpgm::page();
 			return;
 		}
 
@@ -284,6 +286,8 @@ class Mappress {
 			<p><button type='button' class='button' disabled><?php _e('Copy maps', 'mappress-google-maps-for-wordpress'); ?></button></p>
 
 			<p><a class='button button-primary' href='<?php echo esc_url($url); ?>' target='_blank' rel='noopener'><?php _e('Upgrade to MapPress Pro', 'mappress-google-maps-for-wordpress'); ?></a></p>
+
+			<?php Mappress_Wpgm::page(); ?>
 		</div>
 		<?php
 	}

@@ -110,6 +110,8 @@ __("Imported from WP Go Maps: maps: %1$d, markers: %2$d, shapes: %3$d.");
 __("Import maps");
 __("Import your maps from WP Go Maps");
 __("MapPress found %d map(s) created with WP Go Maps.  Import them, with their markers and shapes, into MapPress.  Your WP Go Maps data is not changed.");
+__("Import from WP Go Maps");
+__("Ready for unlimited maps and markers and lots of new features?  MapPress imports your WP Go Maps maps, markers and shapes when it finds them on this site.");
 __("More details");
 __("Category");
 __("Address or lat/lng was missing in ACF field");

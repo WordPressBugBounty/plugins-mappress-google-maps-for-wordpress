@@ -26,6 +26,7 @@ class Mappress_Map extends Mappress_Obj {
 		$queryToken,
 		$radius,
 		$search,
+		$sort,
 		$source,			
 		$status,
 		$style, 
@@ -576,7 +577,7 @@ class Mappress_Map extends Mappress_Obj {
 		if ($this->otype == 'post')
 			$this->autoicons();
 
-		if (!Mappress::$options->sort && !isset($this->query['orderby']))
+		if (!$this->sort && !Mappress::$options->sort && !isset($this->query['orderby']))
 			do_action('mappress_sort_pois', $this);
 	}
 

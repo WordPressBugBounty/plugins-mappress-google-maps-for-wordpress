@@ -5,7 +5,7 @@ Tags: map, maps, google maps, openstreetmap, leaflet
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 2.98.3
+Stable tag: 2.98.5
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -138,6 +138,16 @@ Please [contact us](https://mappresspro.com/contact).  Thanks to the security re
 9. Pro: filters for mashups and maps, by post type, category, tag or custom field
 
 == Changelog ==
+
+= 2.98.5 =
+* Added: sort attribute for mashup shortcodes, e.g. sort="distance"
+* Fixed: front-end search did not zoom to the place with MapLibre GL and Mapbox GL
+* Fixed: zoom buttons were dark with some themes (MapLibre GL and Mapbox GL)
+
+= 2.98.4 =
+* Changed: new custom map styles get an ID based on their name, shown in the style picker
+* Fixed: marker descriptions edited on the HTML tab were not saved after switching back to the Visual tab
+* Fixed: theme button styles could hide the zoom controls with MapLibre GL and Mapbox GL
 
 = 2.98.3 =
 * Added: user-submitted locations (Pro)

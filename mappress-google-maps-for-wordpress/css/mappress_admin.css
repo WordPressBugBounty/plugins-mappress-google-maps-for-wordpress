@@ -2493,6 +2493,10 @@ button.mapp-icons-edit-set-color {
 	margin: 5px 0;
 }
 
+.mapp-style-edit-id {
+	margin: 5px 0;
+}
+
 .mapp-style-edit-label {
 	margin-bottom: 5px;
 }
@@ -3246,8 +3250,8 @@ a.mapp-deactivate-help {
 	color: #1a73e8;
 }
 
-/* Import page: copy maps from another site */
-.mapp-copy-page {
+/* Import page: copy maps from another site, import from WP Go Maps */
+.mapp-copy-page, .mapp-import-page ~ .mapp-wpgm-page {
 	margin: 20px 20px 0 2px;
 	max-width: 900px;
 }

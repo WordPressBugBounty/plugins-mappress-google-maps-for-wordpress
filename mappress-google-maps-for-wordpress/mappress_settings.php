@@ -247,6 +247,27 @@ class Mappress_Settings {
 		Mappress::ajax_response('OK', Mappress::get_user_styles());
 	}
 
+	// ID for a new style: the slug of its name, unique among preset and custom styles.
+	// The ID is set once, so renaming a style doesn't change it.
+	static function get_style_id($name) {
+		$options = Mappress_Options::get();
+		$used = array('streets', 'outdoors', 'light', 'dark', 'satellite', 'satellite-streets', 'standard', 'muted',
+			'standard-light', 'standard-dark', 'standard-satellite', 'liberty', 'bright', 'positron',
+			'roadmap', 'terrain', 'hybrid');
+		foreach(array('stylesGoogle', 'stylesMapbox', 'stylesNeutral') as $setting)
+			$used = array_merge($used, array_column((array) $options->$setting, 'id'));
+
+		// No usable slug: a blank name, or one in a script that sanitize_title() can only percent-encode
+		$slug = sanitize_title((string) $name);
+		if (!$slug || strpos($slug, '%') !== false)
+			return uniqid();
+
+		$id = $slug;
+		for ($n = 2; in_array($id, $used); $n++)
+			$id = "$slug-$n";
+		return $id;
+	}
+
 	// Save map style, for JSON styles will assign an ID if none exists
 	static function ajax_style_save() {
 		check_ajax_referer('mappress', 'nonce');
@@ -270,12 +291,12 @@ class Mappress_Settings {
 			$setting = 'stylesNeutral';
 		}
 
-		// Update if style has an ID, otherwise treat it as new.  New Snazzy styles have an ID, otherwise assign uniqid
+		// Update if style has an ID, otherwise treat it as new and assign an ID from its name
 		$id = (isset($style->id) && $style->id) ? $style->id : null;        
 		$i = ($id) ? array_search($id, array_column($options->$setting, 'id')) : false;
 
 		if ($i === false) {
-			$style->id = ($id) ? $id : uniqid();
+			$style->id = ($id) ? $id : self::get_style_id(isset($style->name) ? $style->name : '');
 			$options->{$setting}[] = $style;
 		} else {
 			$options->{$setting}[$i] = $style;
@@ -630,6 +651,24 @@ class Mappress_Settings {
 			$features[] = 'icons';
 		$usage->proFeatures = ($features) ? implode(',', $features) : 'none';
 		return $usage;
+	}
+
+	/**
+	* Bring the review request forward, once, when the site saves a second map with markers (imported
+	* maps count).  It is asked the next day, not straight after the save.  Snoozes are left alone.
+	*/
+	static function review_map_save($map) {
+		if (get_option('mappress_review_success') || empty($map->pois) || $map->status == 'trashed')
+			return;
+		if (count(Mappress_Map::get_list('post', null, 'ids')) < 2)
+			return;
+		update_option('mappress_review_success', 1, false);
+
+		// Only the first wait (14 days from installation) is shortened.  A later date is a snooze ('maybe later'),
+		// and an earlier one means the request is already due
+		$next = (int) get_option('mappress_review');
+		if (!$next || ($next > time() + DAY_IN_SECONDS && $next <= time() + 14 * DAY_IN_SECONDS))
+			update_option('mappress_review', time() + DAY_IN_SECONDS);
 	}
 
 	static function review_admin_notice() {

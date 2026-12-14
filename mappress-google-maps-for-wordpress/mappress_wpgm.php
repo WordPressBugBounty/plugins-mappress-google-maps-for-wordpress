@@ -103,6 +103,23 @@ class Mappress_Wpgm {
 		Mappress::$notices['wpgm_import'] = array('info', $body);
 	}
 
+	/**
+	* The section on the Import screen.  The import is offered in a notice, which can be dismissed and
+	* which a site without WP Go Maps never sees, so this says the import exists and keeps a way to run it.
+	*/
+	static function page() {
+		$pending = (self::imported()) ? array() : self::pending();
+		?>
+		<div class='mapp-wpgm-page'>
+			<h2><?php _e('Import from WP Go Maps', 'mappress-google-maps-for-wordpress'); ?></h2>
+			<p><?php _e('Ready for unlimited maps and markers and lots of new features?  MapPress imports your WP Go Maps maps, markers and shapes when it finds them on this site.', 'mappress-google-maps-for-wordpress'); ?></p>
+			<?php if ($pending) { ?>
+				<p><a class='button button-primary' href='<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=mapp_wpgm_import'), 'mapp_wpgm_import')); ?>'><?php _e('Import maps', 'mappress-google-maps-for-wordpress'); ?></a></p>
+			<?php } ?>
+		</div>
+		<?php
+	}
+
 	static function admin_post_import() {
 		check_admin_referer('mapp_wpgm_import');
 		if (!current_user_can('manage_options'))
